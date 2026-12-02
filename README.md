@@ -1,11 +1,70 @@
-<div align="center">
+# ClassWave — 학급·학교용 AI 음악 스트리밍 스튜디오
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+학생들이 Suno, Udio 등 AI 작곡 프로그램으로 제작한 음악을 직접 등록하고, 친구들의 작품을 실시간으로 감상하며 인기 차트와 이모지 반응, 한 줄 감상평으로 소통하는 교육용 인터랙티브 음악 스트리밍 플랫폼입니다.
 
-  <h1>Built with AI Studio</h2>
+---
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## 1. 주요 기능 소개
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+- **실시간 TOP 3 시상 차트 (`1학년 전체 TOP 3` & `학급별 TOP 3 시트`)**
+  - 인기도 점수(`좋아요 수 × 2 + 조회수`)를 기준으로 **1학년 전체 TOP 3** 시트와 **학급별 TOP 3 시트**(1학년 1반~5반)를 전환하여 확인할 수 있습니다.
+  - 전체 곡 목록은 **최신순**, **인기순(좋아요순)**, **조회순**, **학급별 모아보기 필터(1학년 1반~5반)**, **키워드 검색**으로 빠르게 탐색할 수 있습니다.
+- **AI 음악 등록 (Suno 공유 링크 전용 & 공개/비공개 정보 분리)**
+  - **학급 선택:** 1학년 1반 ~ 1학년 5반 중 선택하여 등록합니다.
+  - **아티스트 닉네임(전체 공개) & 학번/이름(교사 전용 암호화):** 다른 학생들에게는 닉네임만 보이며, 시상 확인용 학번/이름은 RSA-OAEP 공개키로 암호화되어 별도 경로(`songs/{songId}/private/info`)에 분리 저장됩니다.
+  - **Suno 공유 링크 URL:** Suno 등 AI 작곡 플랫폼의 공유 URL(`https://...`)을 입력하여 용량 제한 없이 간편하게 등록하고 감상할 수 있습니다.
+- **네온 플레이어 & 실시간 반응**
+  - 곡 재생 시 하단의 **네온 미니 플레이어**와 이퀄라이저 애니메이션, 네온 테두리가 활성화되며 새 창에서 바로 감상할 수 있습니다.
+  - **좋아요** 토글, **4종 이모지 반응(🔥 불타오르네, 💖 감동이에요, 🎧 명곡각, 👏 박수짝짝)**, **한 줄 감상평(실시간 댓글)**을 통해 학급 친구들과 소통할 수 있습니다.
+- **교사 관리 모드 (Admin Mode)**
+  - 상단 메뉴 및 하단 푸터의 **교사 관리** 버튼을 눌러 관리자 비밀번호(초기 기본값: `music1234`, `src/services/musicService.ts` 내 변경 가능)를 입력하면 관리 모드가 활성화됩니다.
+  - 관리자가 비밀번호로 인증한 경우에만 암호화된 **학번/이름**이 복호화되어 TOP 3 시상 차트와 트랙 카드에 표시되며, **시상 명단 복사** 및 부적절한 곡·댓글 삭제 기능을 사용할 수 있습니다.
 
-</div>
+---
+
+## 2. Firebase Firestore 연동 및 비상 복구 가이드
+
+### A. Google AI Studio 자동 연동 방법
+1. Google AI Studio 환경에서 **Enable Firebase Firestore** 안내가 표시되면 승인하여 프로젝트를 연결합니다.
+2. 프로젝트 루트에 생성된 `firebase-applet-config.json`을 `src/firebase.ts`가 자동으로 읽어 `firebase/app` 및 `firebase/firestore`에 연결합니다.
+
+### B. 수동 비상 복구 명령어 안내
+만약 Firestore 설정값이 연결되지 않아 상단 안내 배너가 표시되거나 연결이 초기화되지 않는 경우, AI Studio 채팅창에 아래 문구를 그대로 입력하여 즉시 복구할 수 있습니다:
+
+```text
+metadata.json에 있는 파이어베이스 설정값들을 기반으로 .env 파일을 생성하고 firebase.js에 정상 연결해줘.
+```
+
+> 또한 로컬 개발 환경에서 직접 환경 변수를 사용할 경우 `.env` 파일에 `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_DATABASE_ID` 값을 설정하면 `src/firebase.ts`가 자동으로 폴백(Fallback) 로드합니다.
+
+---
+
+## 3. 다크 모드 & 네온 테마 커스터마이징 방법
+
+- **배경 및 표면 컬러 변경**: `src/App.tsx` 및 각 컴포넌트(`src/components/*.tsx`)의 딥 슬레이트 배경(`#070912`, `#0E1322`) 클래스를 원하는 톤으로 조정할 수 있습니다.
+- **네온 포인트 컬러 변경**: `src/index.css`에 정의된 `.neon-border-cyan`, `.neon-border-magenta`, `.neon-border-violet` 클래스의 RGBA 글로우 색상과 `@keyframes eq-bounce` 이퀄라이저 애니메이션 속도를 수정하여 학교/학급 컬러에 맞게 커스터마이징할 수 있습니다.
+- **기본 앨범 커버 테마 추가**: `src/types/music.ts`의 `COVER_ARTWORKS` 배열에 이미지를 추가하거나 교체할 수 있습니다.
+
+---
+
+## 4. 학급 운영을 위한 보안 규칙 및 개인정보 보호 안내
+
+### A. 공개/비공개 데이터 분리 (PII Isolation)
+- 공개 곡 문서(`songs/{songId}`)에는 아티스트 닉네임, 학급(1학년 1반~5반), 곡 제목, 장르, 곡 소개, Suno 링크만 저장됩니다.
+- 학생 학번/이름은 클라이언트에서 RSA-OAEP 공개키(`src/lib/teacherCrypto.ts`)로 암호화한 뒤 `songs/{songId}/private/info`에 분리 저장되므로, 교사 관리 비밀번호로 복호화 키를 열기 전까지는 누구도 학생의 실명과 학번을 열람할 수 없습니다.
+
+### B. Firestore Security Rules (`firestore.rules`)
+비로그인 학급 실습 환경에서 데이터베이스 남용을 막기 위해 프런트엔드와 `firestore.rules` 양쪽에 다음 검증이 적용되어 있습니다:
+- **필드 및 글자 수 엄격 제한**:
+  - 학급(`className`): `1학년 1반` ~ `1학년 5반`만 허용
+  - 곡 제목(`title`): 1~50자
+  - 아티스트 닉네임(`artistName`): 1~20자
+  - 곡 소개(`description`): 1~300자
+  - 한 줄 감상평(`content`): 1~150자
+  - 외부 URL(`audioUrl`): `https://` 또는 `http://` 형식 및 500자 이하 검증
+- **작성자 외 수정/삭제 제한**:
+  - 일반 학생은 기존 곡의 제목, 소개, 음원 링크 등 메타데이터를 수정하거나 다른 학생의 곡·댓글을 삭제할 수 없습니다.
+  - 조회수(`views +1`), 좋아요(`likes ±1`), 이모지 반응(`+1`) 카운터 업데이트만 허용됩니다.
+  - 게시글/댓글 삭제(비노출 전환 및 삭제)는 교사 관리 모드 인증을 거친 경우에만 허용됩니다.
+
+> **권장 사항:** 본 규칙은 학급 실습용 기본 보안 모델입니다. 학교 외부에 공개 배포하거나 장기간 운영할 경우 Firebase Authentication 기반 학생 로그인 및 교사 계정 권한을 추가로 강화하는 것을 권장합니다.

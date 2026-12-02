@@ -1,0 +1,201 @@
+{
+  "entities": {
+    "Song": {
+      "title": "Song",
+      "description": "학생이 AI 작곡 도구로 제작하여 학급 플랫폼에 등록한 음원 게시물 (공개 정보)",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "description": "곡 제목 (최대 50자)"
+        },
+        "artistName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "description": "공개 아티스트 닉네임 (최대 20자)"
+        },
+        "className": {
+          "type": "string",
+          "enum": ["1학년 1반", "1학년 2반", "1학년 3반", "1학년 4반", "1학년 5반"],
+          "description": "학급 (1학년 1반 ~ 1학년 5반)"
+        },
+        "genre": {
+          "type": "string",
+          "enum": ["K-Pop", "힙합", "발라드", "록", "Lo-fi", "일렉트로닉", "재즈", "기타"],
+          "description": "음악 장르 태그"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "곡 소개 및 AI 프롬프트 설명 (최대 300자)"
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["link", "file"],
+          "description": "음원 등록 방식 (신규 등록은 link 전용)"
+        },
+        "audioUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 750000,
+          "description": "Suno 등 외부 음원 공유 링크 URL"
+        },
+        "hasChunks": {
+          "type": "boolean",
+          "description": "레거시 오디오 청크 여부"
+        },
+        "chunkCount": {
+          "type": "integer",
+          "description": "레거시 청크 개수"
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "레거시 오디오 MIME 타입"
+        },
+        "coverIndex": {
+          "type": "integer",
+          "description": "트랙 카드 기본 커버 아트 인덱스 (0~8)"
+        },
+        "views": {
+          "type": "integer",
+          "description": "누적 조회수"
+        },
+        "likes": {
+          "type": "integer",
+          "description": "좋아요 수"
+        },
+        "reactions": {
+          "type": "object",
+          "description": "이모지 4종 반응 카운트 (fire, heart, headphones, clap)"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "deleted"],
+          "description": "게시 상태"
+        },
+        "modHash": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "교사 관리 모드 삭제 검증 해시"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "서버 등록 타임스탬프"
+        }
+      },
+      "required": [
+        "title",
+        "artistName",
+        "className",
+        "genre",
+        "description",
+        "sourceType",
+        "audioUrl",
+        "hasChunks",
+        "chunkCount",
+        "coverIndex",
+        "views",
+        "likes",
+        "reactions",
+        "status",
+        "createdAt"
+      ]
+    },
+    "SongPrivateInfo": {
+      "title": "SongPrivateInfo",
+      "description": "시상 확인을 위한 교사 전용 암호화 학생 학번/이름 정보 (PII 분리 저장)",
+      "type": "object",
+      "properties": {
+        "encryptedStudentInfo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "교사 RSA-OAEP 공개키로 암호화된 학번/이름"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "서버 등록 타임스탬프"
+        }
+      },
+      "required": ["encryptedStudentInfo", "createdAt"]
+    },
+    "AudioChunk": {
+      "title": "AudioChunk",
+      "description": "레거시 오디오 데이터 청크",
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "description": "청크 순번"
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 700000,
+          "description": "Base64 오디오 청크 데이터"
+        }
+      },
+      "required": ["index", "data"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "곡에 남기는 학생들의 한 줄 감상평",
+      "type": "object",
+      "properties": {
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "description": "작성자 닉네임 (최대 20자)"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150,
+          "description": "한 줄 감상평 내용 (최대 150자)"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "deleted"],
+          "description": "댓글 표시 상태"
+        },
+        "modHash": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "교사 관리 모드 삭제 검증 해시"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "서버 작성 타임스탬프"
+        }
+      },
+      "required": ["authorName", "content", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/songs/{songId}": {
+      "schema": { "$ref": "#/entities/Song" },
+      "description": "학급 AI 음악 스트리밍 플랫폼의 공개 곡 메타데이터 및 실시간 차트"
+    },
+    "/songs/{songId}/private/{infoDocId}": {
+      "schema": { "$ref": "#/entities/SongPrivateInfo" },
+      "description": "교사 전용 암호화 학번/이름 분리 컬렉션"
+    },
+    "/songs/{songId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/AudioChunk" },
+      "description": "레거시 오디오 청크 저장소"
+    },
+    "/songs/{songId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/Comment" },
+      "description": "각 곡의 실시간 한 줄 댓글 서브컬렉션"
+    }
+  }
+}

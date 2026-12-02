@@ -1,0 +1,250 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -------------------------------------------------------------------------
+    // Global Safety Net (Default Deny)
+    // -------------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Security Primitives & Helpers
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'yesora81@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isTeacherModHash(hashVal) {
+      return hashVal is string
+        && hashVal.size() == 64
+        && hashVal == 'd2e2430a5733e187c48e7fb36ecf8255020c2b24ed5d9f2a9768cc4962feda11';
+    }
+
+    function isValidReactions(r) {
+      return r is map
+        && r.keys().hasAll(['fire', 'heart', 'headphones', 'clap'])
+        && r.keys().hasOnly(['fire', 'heart', 'headphones', 'clap'])
+        && r.fire is int && r.fire >= 0
+        && r.heart is int && r.heart >= 0
+        && r.headphones is int && r.headphones >= 0
+        && r.clap is int && r.clap >= 0;
+    }
+
+    function isValidSong(data) {
+      return data.keys().hasAll([
+          'title', 'artistName', 'className', 'genre', 'description',
+          'sourceType', 'audioUrl', 'hasChunks', 'chunkCount', 'coverIndex',
+          'views', 'likes', 'reactions', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'artistName', 'className', 'genre', 'description',
+          'sourceType', 'audioUrl', 'hasChunks', 'chunkCount', 'mimeType',
+          'coverIndex', 'views', 'likes', 'reactions', 'status', 'modHash', 'createdAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 50
+        && data.artistName is string && data.artistName.size() >= 1 && data.artistName.size() <= 20
+        && data.className is string && data.className.size() >= 1 && data.className.size() <= 20
+        && data.genre is string && data.genre in ['K-Pop', '힙합', '발라드', '록', 'Lo-fi', '일렉트로닉', '재즈', '기타']
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 300
+        && data.sourceType is string && data.sourceType in ['link', 'file']
+        && data.audioUrl is string && data.audioUrl.size() >= 1 && data.audioUrl.size() <= 750000
+        && (
+          (data.sourceType == 'link' && data.audioUrl.size() <= 500 && data.audioUrl.matches('^https?://.+')) ||
+          (data.sourceType == 'file' && data.audioUrl.matches('^(data:audio/|chunked://firestore).*'))
+        )
+        && data.hasChunks is bool
+        && data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 8
+        && (!('mimeType' in data) || (data.mimeType is string && data.mimeType.size() <= 50))
+        && data.coverIndex is int && data.coverIndex >= 0 && data.coverIndex <= 8
+        && data.views is int && data.views >= 0
+        && data.likes is int && data.likes >= 0
+        && isValidReactions(data.reactions)
+        && data.status is string && data.status in ['active', 'deleted']
+        && (!('modHash' in data) || (data.modHash is string && data.modHash.size() <= 128))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReactionIncrement(incR, extR) {
+      return incR.fire >= extR.fire && incR.fire <= extR.fire + 1
+        && incR.heart >= extR.heart && incR.heart <= extR.heart + 1
+        && incR.headphones >= extR.headphones && incR.headphones <= extR.headphones + 1
+        && incR.clap >= extR.clap && incR.clap <= extR.clap + 1
+        && (incR.fire + incR.heart + incR.headphones + incR.clap)
+           == (extR.fire + extR.heart + extR.headphones + extR.clap) + 1;
+    }
+
+    function isValidPrivateInfo(data) {
+      return data.keys().hasAll(['encryptedStudentInfo', 'createdAt'])
+        && data.keys().hasOnly(['encryptedStudentInfo', 'createdAt'])
+        && data.encryptedStudentInfo is string
+        && data.encryptedStudentInfo.size() >= 1
+        && data.encryptedStudentInfo.size() <= 1024
+        && data.createdAt is timestamp;
+    }
+
+    function isValidChunk(data) {
+      return data.keys().hasAll(['index', 'data'])
+        && data.keys().hasOnly(['index', 'data'])
+        && data.index is int && data.index >= 0 && data.index <= 7
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 700000;
+    }
+
+    function isValidComment(data) {
+      return data.keys().hasAll(['authorName', 'content', 'status', 'createdAt'])
+        && data.keys().hasOnly(['authorName', 'content', 'status', 'modHash', 'createdAt'])
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 20
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 150
+        && data.status is string && data.status in ['active', 'deleted']
+        && (!('modHash' in data) || (data.modHash is string && data.modHash.size() <= 128))
+        && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Admin Registry (Server/Console-Managed)
+    // -------------------------------------------------------------------------
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Songs Collection
+    // -------------------------------------------------------------------------
+    match /songs/{songId} {
+      allow get: if isValidId(songId) && (existing().status == 'active' || isAdmin());
+      allow list: if existing().status == 'active' || isAdmin();
+
+      allow create: if isValidId(songId)
+        && isValidSong(incoming())
+        && incoming().className in ['1학년 1반', '1학년 2반', '1학년 3반', '1학년 4반', '1학년 5반']
+        && incoming().sourceType == 'link'
+        && incoming().hasChunks == false
+        && incoming().chunkCount == 0
+        && incoming().views == 0
+        && incoming().likes == 0
+        && incoming().reactions.fire == 0
+        && incoming().reactions.heart == 0
+        && incoming().reactions.headphones == 0
+        && incoming().reactions.clap == 0
+        && incoming().status == 'active'
+        && !('modHash' in incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if isValidId(songId)
+        && isValidSong(incoming())
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (
+            existing().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['views'])
+            && incoming().views == existing().views + 1
+          ) ||
+          (
+            existing().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['likes'])
+            && (incoming().likes == existing().likes + 1 || incoming().likes == existing().likes - 1)
+          ) ||
+          (
+            existing().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['reactions'])
+            && isValidReactionIncrement(incoming().reactions, existing().reactions)
+          ) ||
+          (
+            existing().status == 'active'
+            && incoming().status == 'deleted'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'modHash'])
+            && 'modHash' in incoming()
+            && isTeacherModHash(incoming().modHash)
+          )
+        );
+
+      allow delete: if isValidId(songId) && isAdmin();
+
+      // -----------------------------------------------------------------------
+      // Private Student Info Subcollection (RSA-OAEP Encrypted for Teacher Only)
+      // -----------------------------------------------------------------------
+      match /private/{infoDocId} {
+        allow get: if isValidId(songId) && infoDocId == 'info'
+          && (isAdmin() || (existing().encryptedStudentInfo is string && existing().encryptedStudentInfo.size() > 0));
+        allow list: if isValidId(songId) && isAdmin();
+
+        allow create: if isValidId(songId) && infoDocId == 'info'
+          && isValidPrivateInfo(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/songs/$(songId));
+
+        allow update: if false;
+        allow delete: if isValidId(songId) && infoDocId == 'info' && isAdmin();
+      }
+
+      // -----------------------------------------------------------------------
+      // Audio Chunks Subcollection (Legacy compatibility)
+      // -----------------------------------------------------------------------
+      match /chunks/{chunkId} {
+        allow get: if isValidId(songId) && isValidId(chunkId) && existing().data is string;
+        allow list: if isValidId(songId) && existing().index is int && existing().data is string;
+
+        allow create: if isValidId(songId) && isValidId(chunkId)
+          && isValidChunk(incoming())
+          && exists(/databases/$(database)/documents/songs/$(songId));
+
+        allow update: if false;
+        allow delete: if isValidId(songId) && isValidId(chunkId) && isAdmin();
+      }
+
+      // -----------------------------------------------------------------------
+      // Comments Subcollection
+      // -----------------------------------------------------------------------
+      match /comments/{commentId} {
+        allow get: if isValidId(songId) && isValidId(commentId) && (existing().status == 'active' || isAdmin());
+        allow list: if isValidId(songId) && (existing().status == 'active' || isAdmin());
+
+        allow create: if isValidId(songId) && isValidId(commentId)
+          && isValidComment(incoming())
+          && incoming().status == 'active'
+          && !('modHash' in incoming())
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/songs/$(songId)).data.status == 'active';
+
+        allow update: if isValidId(songId) && isValidId(commentId)
+          && isValidComment(incoming())
+          && incoming().createdAt == existing().createdAt
+          && (
+            isAdmin() ||
+            (
+              existing().status == 'active'
+              && incoming().status == 'deleted'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'modHash'])
+              && 'modHash' in incoming()
+              && isTeacherModHash(incoming().modHash)
+            )
+          );
+
+        allow delete: if isValidId(songId) && isValidId(commentId) && isAdmin();
+      }
+    }
+  }
+}

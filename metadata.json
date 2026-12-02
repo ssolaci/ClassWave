@@ -1,0 +1,6 @@
+{
+  "name": "ClassWave - 학급 AI 음악 스트리밍 스튜디오",
+  "description": "학생들이 AI 작곡 프로그램(Suno 등)으로 만든 음악을 공유하고 실시간 네온 차트와 반응으로 소통하는 학급·학교용 AI 음악 스트리밍 플랫폼",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
